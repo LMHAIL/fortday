@@ -391,7 +391,7 @@ function bindTouchTap(id,action){const el=$(id);el.addEventListener('pointerdown
 $('fireBtn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();fireTouch=true;if($('fireBtn').setPointerCapture)$('fireBtn').setPointerCapture(e.pointerId);});
 ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>$('fireBtn').addEventListener(ev,()=>fireTouch=false));
 bindTouchTap('reloadBtn','reload');bindTouchTap('buildBtn','wall');bindTouchTap('healBtn','heal');bindTouchTap('openBtn','chest');
-addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Escape'&&gameState==='playing')pauseGame();});addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='F3'&&!isCoarse()){e.preventDefault();use3D=!use3D;document.body.classList.toggle('has-3d',use3D);if(threeRenderer)threeRenderer.domElement.style.display=(use3D&&gameState==='playing')?'block':'none';if(gameState==='playing')addFeed('Graphics mode: '+(use3D?'3D':'2D'));}if(e.code==='Escape'&&gameState==='playing')pauseGame();});addEventListener('keyup',e=>keys[e.code]=false);
 canvas.addEventListener('pointermove',e=>{
  if(!isCoarse()&&document.pointerLockElement===canvas&&player&&threeReady){player.angle+=e.movementX*.0031;mouse.x=W/2;mouse.y=H/2;const reticle=document.querySelector('.crosshair');reticle.style.left=(W/2)+'px';reticle.style.top=(H/2)+'px';}
  else{mouse.x=e.clientX;mouse.y=e.clientY;const reticle=document.querySelector('.crosshair');if(!isCoarse()){reticle.style.left=e.clientX+'px';reticle.style.top=e.clientY+'px';}}
@@ -507,6 +507,7 @@ $('playBtn').addEventListener('click',()=>{closeNetwork();resetGame('solo');});$
 // intentionally restricted to coarse-pointer/mobile fire input.
 // ------------------------------------------------------------
 let threeReady=false,threeRenderer=null,threeScene=null,threeCamera=null,threeRaycaster=null;
+let use3D=true; // PC: press F3 to switch between 2D and 3D
 let threeStatic=null,threeActors=null,threeDynamic=null,threeDecor=null,threeStormRing=null;
 let threeMaterials={},threeActorMeshes=new Map(),threeLootMeshes=new Map(),threeChestMeshes=new Map(),threeWallMeshes=new Map(),threeBulletMeshes=new Map();
 let threeStaticSignature='',threeLastResize=0,threeClock=0,threeStaticBaseCount=0;
@@ -709,7 +710,7 @@ window.addEventListener('fortday-three-ready',()=>{if(!threeReady){threeReady=in
 threeReady=initFortday3D();
 if(threeReady){addEventListener('resize',resizeFortday3D);}
 
-function frame(t){let dt=Math.min(.035,(t-last)/1000||0);last=t;if(gameState==='playing')update(dt);if(threeReady&&player){renderFortday3D(t);if(threeRenderer.domElement.style.display==='none')threeRenderer.domElement.style.display='block';}else{if(threeRenderer)threeRenderer.domElement.style.display='none';draw();}raf=requestAnimationFrame(frame);}requestAnimationFrame(frame);
+function frame(t){let dt=Math.min(.035,(t-last)/1000||0);last=t;if(gameState==='playing')update(dt);if(threeReady&&player&&use3D){renderFortday3D(t);if(threeRenderer.domElement.style.display==='none')threeRenderer.domElement.style.display='block';document.body.classList.add('has-3d');}else{if(threeRenderer)threeRenderer.domElement.style.display='none';document.body.classList.remove('has-3d');draw();}raf=requestAnimationFrame(frame);}requestAnimationFrame(frame);
 })();
 </script>
 </body>
