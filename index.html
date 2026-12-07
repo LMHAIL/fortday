@@ -98,6 +98,11 @@
   .roster{display:grid;gap:7px;margin:12px 0}.rosteritem{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;background:#ffffff0a;border:1px solid #ffffff15;border-radius:10px;font-size:12px}.rosteritem small{color:#b3c4b8}
   .netnote{color:#9fb2a5;font-size:10px;line-height:1.5;margin-top:12px}
   @media(max-width:620px){.netactions{grid-template-columns:1fr}.netinput{font-size:14px}}
+
+  body.pc-scoped .crosshair{width:34px;height:34px;opacity:1;filter:drop-shadow(0 0 3px #000)}
+  body.pc-scoped .crosshair:before{height:34px;left:16px;width:2px;top:0}
+  body.pc-scoped .crosshair:after{width:34px;top:16px;height:2px;left:0}
+  body.pc-scoped .crosshair i{width:4px;height:4px;left:15px;top:15px;background:#ffed9a}
 </style>
 </head>
 <body>
@@ -120,7 +125,7 @@
     <div class="weaponbox"><div class="weaponname" id="weaponName">ASSAULT RIFLE<small id="weaponType">COMMON • AUTO</small><small class="resources" id="resourcesText">100 WOOD · 2 MED</small></div><div class="ammo" id="ammoText">30 <small>/ 120</small></div></div>
   </div>
   <div class="feed" id="feed"></div>
-  <div class="hint" id="hint">WASD MOVE · MOUSE AIM · LEFT CLICK FIRE · RIGHT CLICK PRECISION AIM · F OPEN CHEST · R RELOAD · Q BUILD WALL</div>
+  <div class="hint" id="hint">WASD MOVE · MOUSE AIM · LEFT CLICK FIRE · HOLD RIGHT CLICK TO SCOPE (2D + 3D) · F OPEN CHEST · R RELOAD · Q BUILD WALL</div>
   <div class="crosshair"><i></i></div>
 </div>
 <div class="touchui" id="touchui" aria-label="Mobile game controls">
@@ -187,7 +192,7 @@
 <script async src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"
  onload="window.dispatchEvent(new Event('fortday-three-ready'))"
  onerror="(function(){var backup=document.createElement('script');backup.src='https://unpkg.com/three@0.160.0/build/three.min.js';backup.onload=function(){window.dispatchEvent(new Event('fortday-three-ready'))};document.head.appendChild(backup)})()"></script>
-<script async src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 (()=>{
 'use strict';
@@ -254,7 +259,7 @@ function moveActor(a,dx,dy,dt){let l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l;}let 
  for(let o of walls){let d=Math.hypot(nx-o.x,ny-o.y),min=a.r+o.r*.8;if(d<min){let ang=Math.atan2(ny-o.y,nx-o.x);nx=o.x+Math.cos(ang)*min;ny=o.y+Math.sin(ang)*min;}}
  a.x=clamp(nx,a.r,WORLD.w-a.r);a.y=clamp(ny,a.r,WORLD.h-a.r);a.moveX=dx;a.moveY=dy;}
 function startReload(a){let w=weapons[a.weapon];if(a.reload<=0&&a.mag<w.mag&&a.reserve>0){a.reload=w.reload;}}
-function shoot(a,ang){if(!a.alive||a.reload>0||a.fireCd>0)return;let w=weapons[a.weapon];if(a.mag<=0){startReload(a);return;}a.mag--;a.fireCd=w.rate*(a.isPlayer?1:rand(1.25,1.75));for(let i=0;i<w.pellets;i++){let aa=ang+rand(-w.spread,w.spread);bullets.push({x:a.x+Math.cos(aa)*20,y:a.y+Math.sin(aa)*20,vx:Math.cos(aa)*w.speed,vy:Math.sin(aa)*w.speed,life:1.45,damage:w.damage,owner:a,weapon:a.weapon});}a.flash=.07;}
+function shoot(a,ang){if(!a.alive||a.reload>0||a.fireCd>0)return;let w=weapons[a.weapon];if(a.mag<=0){startReload(a);return;}a.mag--;a.fireCd=w.rate*(a.isPlayer?1:rand(1.25,1.75));for(let i=0;i<w.pellets;i++){let precision=a.isPlayer?.62:1;let aa=ang+rand(-w.spread*precision,w.spread*precision);bullets.push({x:a.x+Math.cos(aa)*20,y:a.y+Math.sin(aa)*20,vx:Math.cos(aa)*w.speed*(a.isPlayer?1.12:1),vy:Math.sin(aa)*w.speed*(a.isPlayer?1.12:1),life:1.65,damage:w.damage,owner:a,weapon:a.weapon});}a.flash=.07;}
 function damage(target,amount,owner){if(!target.alive)return;let left=amount;if(target.shield>0){let take=Math.min(target.shield,left);target.shield-=take;left-=take;}if(left>0)target.hp-=left;target.hitFlash=.14;if(target.isLocal){damageFlash=.22;shake=3;}if(target.hp<=0){target.hp=0;target.alive=false;if(owner){owner.kills++;if(owner.isLocal){kills++;addFeed('You eliminated '+target.name);}else if(owner.isRemote){addFeed(owner.name+' eliminated '+target.name);}}else if(target.isPlayer)addFeed('You were eliminated');if(!target.isPlayer){loot.push({x:target.x+rand(-15,15),y:target.y+rand(-15,15),type:'ammo',amount:randInt(20,40)});if(Math.random()<.4)loot.push({x:target.x+rand(-15,15),y:target.y+rand(-15,15),type:Math.random()<.5?'med':'shield',amount:25});}if(target.isLocal){addFeed('You have been knocked out');if(multiRole!=='host')finishGame(false);}else if(target.isRemote){addFeed(target.name+' was eliminated');}if(allActors().length<=1){finishGame(!!(player&&player.alive));}}
 }
 function updateBullets(dt){for(let i=bullets.length-1;i>=0;i--){let b=bullets[i];let oldX=b.x,oldY=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;let hit=false;
@@ -307,7 +312,7 @@ function updateGuest(dt){
  moveActor(player,mx,my,dt);
  if(touchAim.active&&Math.hypot(touchAim.x,touchAim.y)>.2)player.angle=Math.atan2(touchAim.y,touchAim.x);
  else if(!isCoarse()){
-  if(!threeReady){let wx=mouse.x+camX,wy=mouse.y+camY;player.angle=Math.atan2(wy-player.y,wx-player.x);}
+  if(!threeReady){let zoom=aimDown?1.38:1;let wx=player.x+(mouse.x-W/2)/zoom,wy=player.y+(mouse.y-H/2)/zoom;player.angle=Math.atan2(wy-player.y,wx-player.x);}
  }
  if(fireTouch&&isCoarse())player.angle=mobileAimAngle();
  if(keys.KeyR){guestActions.push('reload');keys.KeyR=false;}if(keys.KeyQ){guestActions.push('wall');keys.KeyQ=false;}if(keys.KeyE){guestActions.push('heal');keys.KeyE=false;}if(keys.KeyF){guestActions.push('chest');keys.KeyF=false;}
@@ -322,7 +327,7 @@ function update(dt){
  if(player.alive){player.fireCd=Math.max(0,player.fireCd-dt);player.flash=Math.max(0,player.flash-dt);player.hitFlash=Math.max(0,player.hitFlash-dt);if(player.reload>0){player.reload-=dt;if(player.reload<=0){let w=weapons[player.weapon],take=Math.min(w.mag-player.mag,player.reserve);player.mag+=take;player.reserve-=take;player.reload=0;}}
   let rawX=(keys.KeyD?1:0)-(keys.KeyA?1:0),rawY=(keys.KeyS?1:0)-(keys.KeyW?1:0);rawX+=touchMove.x;rawY+=touchMove.y;let fx=Math.cos(player.angle),fy=Math.sin(player.angle),rx=-fy,ry=fx;let mx=rx*rawX-fx*rawY,my=ry*rawX-fy*rawY;if(Math.hypot(mx,my)>1){let l=Math.hypot(mx,my);mx/=l;my/=l;}moveActor(player,mx,my,dt);
   if(touchAim.active&&Math.hypot(touchAim.x,touchAim.y)>.2){player.angle=Math.atan2(touchAim.y,touchAim.x);if(fireTouch)shoot(player,player.angle);}else if(!isCoarse()){
-   if(!threeReady){let wx=mouse.x+camX,wy=mouse.y+camY;player.angle=Math.atan2(wy-player.y,wx-player.x);}
+   if(!threeReady){let zoom=aimDown?1.38:1;let wx=player.x+(mouse.x-W/2)/zoom,wy=player.y+(mouse.y-H/2)/zoom;player.angle=Math.atan2(wy-player.y,wx-player.x);}
    if(mouse.down)shoot(player,player.angle);
   }
   if(fireTouch&&isCoarse()&&!touchAim.active){player.angle=mobileAimAngle();shoot(player,player.angle);}
@@ -347,7 +352,7 @@ function updateHUD(force=false){if(!player)return;$('alive').textContent=allActo
 function drawMini(){mctx.clearRect(0,0,mini.width,mini.height);mctx.fillStyle='#35543b';mctx.fillRect(0,0,mini.width,mini.height);let sx=mini.width/WORLD.w,sy=mini.height/WORLD.h;mctx.strokeStyle='rgba(255,255,255,.13)';mctx.lineWidth=1;for(let i=0;i<obstacles.length;i+=3){let o=obstacles[i];mctx.fillStyle=o.type==='house'?'#b0a27b':'#213c2d';mctx.fillRect(o.x*sx-1,o.y*sy-1,3,3);}mctx.strokeStyle='#79ccff';mctx.lineWidth=2;mctx.beginPath();mctx.arc(storm.x*sx,storm.y*sy,storm.r*sx,0,Math.PI*2);mctx.stroke();mctx.fillStyle='#f8f8e5';for(let b of bots)if(b.alive)mctx.fillRect(b.x*sx-2,b.y*sy-2,4,4);for(let b of remotePlayers)if(b.alive){mctx.fillStyle='#74c9ff';mctx.fillRect(b.x*sx-2,b.y*sy-2,4,4);}for(let c of chests)if(!c.opened){mctx.fillStyle='#ffd46a';mctx.fillRect(c.x*sx-2,c.y*sy-2,4,4);}mctx.fillStyle='#d8ff61';mctx.beginPath();mctx.arc(player.x*sx,player.y*sy,4,0,Math.PI*2);mctx.fill();}
 function finishGame(win){if(gameState!=='playing')return;if(document.pointerLockElement===canvas)document.exitPointerLock();gameState='result';$('hud').style.display='none';$('touchui').style.display='none';$('resultOverlay').style.display='grid';$('resultTitle').textContent=win?'VICTORY ROYALE!':'ELIMINATED';$('resultEyebrow').textContent=win?'#1 • LAST ONE STANDING':'MATCH COMPLETE';$('resultSub').textContent=win?'You survived the island. That was clean.':'The island got you this time. Drop back in and try again.';$('resultKills').textContent=kills;$('resultPlace').textContent=win?'#1':'#'+(allActors().length+1);$('againBtn').textContent=multiRole==='guest'?'BACK TO MENU':'PLAY AGAIN ↗';if(multiRole==='host'){let winner=allActors()[0];broadcast({type:'end',win:!!win,winnerId:winner?.id||null});}}
 function draw(){ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);if(!player){drawMenuBackground();return;}let sx=camX,sy=camY;
- ctx.save();if(shake>0)ctx.translate(rand(-shake,shake),rand(-shake,shake));ctx.translate(-sx,-sy);
+ ctx.save();if(shake>0)ctx.translate(rand(-shake,shake),rand(-shake,shake));if(aimDown&&!use3D){ctx.translate(W/2,H/2);ctx.scale(1.38,1.38);ctx.translate(-player.x,-player.y);}else ctx.translate(-sx,-sy);
  // Ground base with subtle alternating patches
  ctx.fillStyle='#527d4d';ctx.fillRect(0,0,WORLD.w,WORLD.h);for(let x=0;x<WORLD.w;x+=160)for(let y=0;y<WORLD.h;y+=160){let n=((x*17+y*31)%11);ctx.fillStyle=n<4?'rgba(24,62,41,.07)':n<7?'rgba(206,210,115,.045)':'rgba(8,36,25,.04)';ctx.fillRect(x,y,160,160);}
  for(let d of decor){if(d.x<sx-10||d.x>sx+W+10||d.y<sy-10||d.y>sy+H+10)continue;ctx.save();ctx.translate(d.x,d.y);ctx.rotate(d.a);if(d.type==='grass'){ctx.strokeStyle='rgba(202,226,145,.32)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-2,-d.r*2);ctx.moveTo(2,0);ctx.lineTo(4,-d.r*1.7);ctx.stroke();}else{ctx.fillStyle='#d9dc81';ctx.beginPath();ctx.arc(0,0,d.r,0,6.28);ctx.fill();}ctx.restore();}
@@ -397,10 +402,10 @@ canvas.addEventListener('pointermove',e=>{
  if(!isCoarse()&&document.pointerLockElement===canvas&&player&&threeReady){player.angle+=e.movementX*(aimDown?pcMouseSensitivity*.52:pcMouseSensitivity);mouse.x=W/2;mouse.y=H/2;const reticle=document.querySelector('.crosshair');reticle.style.left=(W/2)+'px';reticle.style.top=(H/2)+'px';}
  else{mouse.x=e.clientX;mouse.y=e.clientY;const reticle=document.querySelector('.crosshair');if(!isCoarse()){reticle.style.left=e.clientX+'px';reticle.style.top=e.clientY+'px';}}
 });
-canvas.addEventListener('pointerdown',e=>{if(e.button===2&&!isCoarse()){aimDown=true;document.querySelector('.crosshair').classList.add('aiming');if(threeCamera){threeCamera.fov=48;threeCamera.updateProjectionMatrix();}e.preventDefault();return;}if(e.button===0){if(!isCoarse()&&gameState==='playing'&&threeReady&&!document.pointerLockElement){const aa=aimAngleFromPointer();if(Number.isFinite(aa))player.angle=aa;try{const req=canvas.requestPointerLock();if(req&&req.catch)req.catch(()=>{});}catch(err){}}mouse.down=true;}});
-addEventListener('pointerup',e=>{if(e.button===0)mouse.down=false;if(e.button===2){aimDown=false;document.querySelector('.crosshair').classList.remove('aiming');if(threeCamera){threeCamera.fov=62;threeCamera.updateProjectionMatrix();}}});
+canvas.addEventListener('pointerdown',e=>{if(e.button===2&&!isCoarse()){aimDown=true;document.querySelector('.crosshair').classList.add('aiming');document.body.classList.add('pc-scoped');if(threeCamera){threeCamera.fov=48;threeCamera.updateProjectionMatrix();}e.preventDefault();return;}if(e.button===0){if(!isCoarse()&&gameState==='playing'&&threeReady&&!document.pointerLockElement){const aa=aimAngleFromPointer();if(Number.isFinite(aa))player.angle=aa;try{const req=canvas.requestPointerLock();if(req&&req.catch)req.catch(()=>{});}catch(err){}}mouse.down=true;}});
+addEventListener('pointerup',e=>{if(e.button===0)mouse.down=false;if(e.button===2){aimDown=false;document.querySelector('.crosshair').classList.remove('aiming');document.body.classList.remove('pc-scoped');if(threeCamera){threeCamera.fov=62;threeCamera.updateProjectionMatrix();}}});
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===canvas){mouse.x=W/2;mouse.y=H/2;const r=document.querySelector('.crosshair');r.style.left=(W/2)+'px';r.style.top=(H/2)+'px';}else{mouse.down=false;}});
-canvas.addEventListener('contextmenu',e=>e.preventDefault());addEventListener('blur',()=>{aimDown=false;mouse.down=false;document.querySelector('.crosshair').classList.remove('aiming');if(threeCamera){threeCamera.fov=62;threeCamera.updateProjectionMatrix();}});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());addEventListener('blur',()=>{aimDown=false;mouse.down=false;document.querySelector('.crosshair').classList.remove('aiming');document.body.classList.remove('pc-scoped');if(threeCamera){threeCamera.fov=62;threeCamera.updateProjectionMatrix();}});
 // Internet rooms use PeerJS for WebRTC signaling; the host browser runs the match simulation.
 function cleanPlayerName(){let n=($('playerNameInput').value||'Player').trim().replace(/[^a-zA-Z0-9 _-]/g,'').slice(0,16);return n||'Player';}
 function makeRoomCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let out='';for(let i=0;i<10;i++)out+=chars[Math.floor(Math.random()*chars.length)];return out;}
@@ -416,8 +421,8 @@ function openCreateRoom(){
  if(typeof Peer==='undefined'){netStatus('Multiplayer library did not load. Check your internet connection, then reload Fortday.');return;}
  closeNetwork();netName=cleanPlayerName();multiRole='host-lobby';$('multiHome').style.display='none';$('hostLobby').style.display='block';$('joiningScreen').style.display='none';$('roomCodeDisplay').textContent='CONNECTING';$('roomRoster').innerHTML='';$('lobbyStatus').textContent='Connecting to the room service...';$('startMatchBtn').disabled=true;$('multiOverlay').style.display='grid';
  let attempts=0;
- const createPeer=()=>{attempts++;let code=makeRoomCode();netCode=code;try{netPeer=new Peer(code,{debug:1});}catch(e){$('lobbyStatus').textContent='Could not start the room: '+e.message;return;}
-  netPeer.on('open',id=>{netCode=id.toUpperCase();$('roomCodeDisplay').textContent=netCode;$('startMatchBtn').disabled=false;renderRoster();});
+ const createPeer=()=>{attempts++;let code=makeRoomCode();netCode=code;try{netPeer=new Peer(code,{debug:0});}catch(e){$('lobbyStatus').textContent='Could not start the room: '+e.message;return;}
+  netPeer.on('open',id=>{netCode=id.toUpperCase();$('roomCodeDisplay').textContent=netCode;$('startMatchBtn').disabled=false;renderRoster();$('lobbyStatus').textContent='Room is online. Share the 10-character code; friends can join from anywhere with internet access.';});
   netPeer.on('connection',conn=>{
    conn.on('error',err=>{if(multiRole==='host-lobby')$('lobbyStatus').textContent='Player connection issue: '+(err.type||err.message||'network error');});
    conn.on('data',msg=>{
@@ -444,7 +449,7 @@ function joinRoom(){
  if(typeof Peer==='undefined'){netStatus('Multiplayer library did not load. Check your internet connection, then reload Fortday.');return;}
  const code=$('joinCodeInput').value.trim().toUpperCase();if(!/^[A-Z0-9]{10}$/.test(code)){netStatus('Enter all 10 characters of the room code.');return;}
  closeNetwork();netName=cleanPlayerName();multiRole='joining';$('multiHome').style.display='none';$('hostLobby').style.display='none';$('joiningScreen').style.display='block';$('joiningCodeDisplay').textContent=code;$('joiningStatus').textContent='Connecting to Fortday room...';$('multiOverlay').style.display='grid';
- netPeer=new Peer(undefined,{debug:1});
+ netPeer=new Peer(undefined,{debug:0});
  netPeer.on('open',id=>{guestPeerId=id;netConn=netPeer.connect(code,{reliable:true,serialization:'json'});netConn.on('open',()=>{safeSend(netConn,{type:'join',name:netName});$('joiningStatus').textContent='Connected to the room. Waiting for the host to start...';});netConn.on('data',handleGuestMessage);netConn.on('error',err=>{$('joiningStatus').textContent='Connection error: '+(err.type||err.message||'network error')+'.';});netConn.on('close',()=>{if(gameState==='playing')finishGame(false);else $('joiningStatus').textContent='Connection closed by the host.';});});
  netPeer.on('error',err=>{$('joiningStatus').textContent='Could not connect: '+(err.type||err.message||'network error')+'. Check the code and try again.';});
 }
@@ -469,7 +474,7 @@ function applyNetworkState(msg){
  bots=list.filter(a=>a.id!==guestPeerId).map(a=>({...a,isLocal:false,isPlayer:false,target:null,netInput:null,netActions:[]}));
  const actorMap=new Map([[player.id,player],...bots.map(a=>[a.id,a])]);
  bullets=(msg.bullets||[]).map(b=>({...b,owner:actorMap.get(b.ownerId)||null}));
- if(Number.isFinite(msg.kills))kills=player.kills||0;
+ if(Number.isFinite(msg.kills))kills=Number(own?.kills||0);
  if(!player.alive&&gameState==='playing')finishGame(false);
  if(performance.now()-lastUi>80)updateHUD(true);
 }
